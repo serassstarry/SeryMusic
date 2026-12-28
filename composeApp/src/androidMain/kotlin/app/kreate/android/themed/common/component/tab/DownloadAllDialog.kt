@@ -14,8 +14,10 @@ import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.util.fastFilter
 import androidx.compose.ui.util.fastMap
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.exoplayer.offline.Download
 import app.kreate.android.R
 import app.kreate.android.themed.common.component.AbstractMediaDownloadDialog
 import app.kreate.database.models.Song
@@ -63,7 +65,10 @@ class DownloadAllDialog(
         super.onConfirm()
 
         CoroutineScope( Dispatchers.Default ).launch {
-            getSongs().fastMap( Song::asMediaItem )
+            // Songs already on the device don't need to go through the queue again
+            val downloads = MyDownloadHelper.instance.downloads.value
+            getSongs().fastFilter { downloads[it.id]?.state != Download.STATE_COMPLETED }
+                      .fastMap( Song::asMediaItem )
                       .onEach { MyDownloadHelper.addDownload( it ) }
         }
     }

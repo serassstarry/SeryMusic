@@ -8,6 +8,7 @@ import app.kreate.constant.SongSortBy
 import app.kreate.constant.SortOrder
 import app.kreate.database.models.Song
 import app.kreate.database.table.DatabaseTable
+import app.kreate.util.sortedAlphabeticallyBy
 import app.kreate.util.MODIFIED_PREFIX
 import app.kreate.util.toDuration
 import kotlinx.coroutines.flow.Flow
@@ -351,7 +352,7 @@ interface SongTable: DatabaseTable<Song> {
 
     fun sortAllByTitle( limit: Int = Int.MAX_VALUE, excludeHidden: Boolean = false ): Flow<List<Song>> =
         all( limit, excludeHidden ).map { list ->
-            list.sortedBy( Song::cleanTitle )
+            list.sortedAlphabeticallyBy( Song::cleanTitle )
         }
 
     @Query("""
@@ -359,7 +360,8 @@ interface SongTable: DatabaseTable<Song> {
         FROM songs S 
         LEFT JOIN playback_history E ON E.song_id = S.id 
         WHERE total_playtime >= :excludeHidden
-        ORDER BY E.created_at
+        GROUP BY S.id
+        ORDER BY MAX(E.created_at)
         LIMIT :limit
     """)
     fun sortAllByDatePlayed( limit: Int = Int.MAX_VALUE, excludeHidden: Boolean = false ): Flow<List<Song>>
@@ -371,7 +373,7 @@ interface SongTable: DatabaseTable<Song> {
 
     fun sortAllByArtist( limit: Int = Int.MAX_VALUE, excludeHidden: Boolean = false ): Flow<List<Song>> =
         all( limit, excludeHidden ).map { list ->
-            list.sortedBy( Song::cleanArtistsText )
+            list.sortedAlphabeticallyBy( Song::cleanArtistsText )
         }
 
     fun sortAllByDuration( limit: Int = Int.MAX_VALUE, excludeHidden: Boolean = false ): Flow<List<Song>> =
@@ -386,10 +388,11 @@ interface SongTable: DatabaseTable<Song> {
         LEFT JOIN albums A ON A.id = sam.album_id
         WHERE total_playtime >= :excludeHidden
         ORDER BY 
+            A.title IS NULL,
             CASE 
                 WHEN A.title LIKE '$MODIFIED_PREFIX%' THEN SUBSTR(A.title, LENGTH('$MODIFIED_PREFIX') + 1)
                 ELSE A.title
-            END
+            END COLLATE NOCASE
         LIMIT :limit
     """)
     fun sortAllByAlbumName( limit: Int = Int.MAX_VALUE, excludeHidden: Boolean = false ): Flow<List<Song>>
@@ -441,7 +444,7 @@ interface SongTable: DatabaseTable<Song> {
     //<editor-fold defaultstate="collapsed" desc="Sort favorites">
     fun sortFavoritesByArtist( limit: Int = Int.MAX_VALUE ): Flow<List<Song>> =
         allFavorites( limit ).map { list ->
-            list.sortedBy( Song::cleanArtistsText )
+            list.sortedAlphabeticallyBy( Song::cleanArtistsText )
         }
 
     fun sortFavoritesByPlayTime( limit: Int = Int.MAX_VALUE ): Flow<List<Song>> =
@@ -456,7 +459,7 @@ interface SongTable: DatabaseTable<Song> {
 
     fun sortFavoritesByTitle( limit: Int = Int.MAX_VALUE ): Flow<List<Song>> =
         allFavorites( limit ).map { list ->
-            list.sortedBy( Song::cleanTitle )
+            list.sortedAlphabeticallyBy( Song::cleanTitle )
         }
 
     fun sortFavoritesByLikedAt( limit: Int = Int.MAX_VALUE ): Flow<List<Song>> =
@@ -469,7 +472,8 @@ interface SongTable: DatabaseTable<Song> {
         FROM songs S 
         LEFT JOIN playback_history E ON E.song_id = S.id 
         WHERE liked_at IS NOT NULL AND liked_at > 0
-        ORDER BY E.created_at
+        GROUP BY S.id
+        ORDER BY MAX(E.created_at)
         LIMIT :limit
     """)
     fun sortFavoritesByDatePlayed( limit: Int = Int.MAX_VALUE ): Flow<List<Song>>
@@ -486,10 +490,11 @@ interface SongTable: DatabaseTable<Song> {
         LEFT JOIN albums A ON A.id = sam.album_id
         WHERE liked_at IS NOT NULL AND liked_at > 0
         ORDER BY 
+            A.title IS NULL,
             CASE 
                 WHEN A.title LIKE '$MODIFIED_PREFIX%' THEN SUBSTR(A.title, LENGTH('$MODIFIED_PREFIX') + 1)
                 ELSE A.title
-            END
+            END COLLATE NOCASE
         LIMIT :limit
     """)
     fun sortFavoritesByAlbumName( limit: Int = Int.MAX_VALUE ): Flow<List<Song>>

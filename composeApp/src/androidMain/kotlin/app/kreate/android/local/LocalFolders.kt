@@ -7,8 +7,12 @@ import android.net.Uri
 import android.provider.DocumentsContract
 import androidx.core.net.toUri
 import app.kreate.android.Preferences
+import app.kreate.constant.SortOrder
 import app.kreate.database.models.Song
+import app.kreate.util.sortedAlphabeticallyBy
+import app.kreate.util.toDuration
 import it.fast4x.rimusic.Database
+import it.fast4x.rimusic.enums.OnDeviceSongSortBy
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.withLock
@@ -30,7 +34,8 @@ object LocalFolders {
         val treeUri: Uri,
         val documentId: String,
         val name: String,
-        val isFolder: Boolean
+        val isFolder: Boolean,
+        val lastModified: Long = 0L
     ) {
         val uri: Uri get() = DocumentsContract.buildDocumentUriUsingTree( treeUri, documentId )
     }
@@ -83,7 +88,8 @@ object LocalFolders {
         val columns = arrayOf(
             DocumentsContract.Document.COLUMN_DOCUMENT_ID,
             DocumentsContract.Document.COLUMN_DISPLAY_NAME,
-            DocumentsContract.Document.COLUMN_MIME_TYPE
+            DocumentsContract.Document.COLUMN_MIME_TYPE,
+            DocumentsContract.Document.COLUMN_LAST_MODIFIED
         )
         val results = mutableListOf<Entry>()
         runCatching {
@@ -96,7 +102,7 @@ object LocalFolders {
 
                     when {
                         mime == DocumentsContract.Document.MIME_TYPE_DIR -> results += Entry( folder.treeUri, id, name, true )
-                        isAudio( name, mime ) -> results += Entry( folder.treeUri, id, name, false )
+                        isAudio( name, mime ) -> results += Entry( folder.treeUri, id, name, false, cursor.getLong( 3 ) )
                     }
                 }
             }
@@ -144,6 +150,8 @@ object LocalFolders {
     /** Songs of all picked folders, filled in while [scan] runs */
     val songs = kotlinx.coroutines.flow.MutableStateFlow( emptyList<Song>() )
     val isScanning = kotlinx.coroutines.flow.MutableStateFlow( false )
+    /** When each song's file was saved, by song's id */
+    private val savedAt = java.util.concurrent.ConcurrentHashMap<String, Long>()
     private val scanLock = kotlinx.coroutines.sync.Mutex()
 
     /**
@@ -158,17 +166,28 @@ object LocalFolders {
                 if( depth > 12 ) return
                 val entries = children( context, folder )
                 entries.filter { !it.isFolder }.forEach { file ->
-                    found += songOf( context, file )
-                    if( found.size % 10 == 0 ) songs.value = found.sortedBy { it.title.lowercase() }
+                    val song = songOf( context, file )
+                    savedAt[song.id] = file.lastModified
+                    found += song
+                    // Sorted by whoever displays them, see [sort]
+                    if( found.size % 10 == 0 ) songs.value = found.toList()
                 }
                 entries.filter { it.isFolder }.forEach { walk( it, depth + 1 ) }
             }
             roots( context ).forEach { walk( it, 0 ) }
-            songs.value = found.sortedBy { it.title.lowercase() }
+            songs.value = found.toList()
         } finally {
             isScanning.value = false
         }
     }
+
+    fun sort( songs: List<Song>, sortBy: OnDeviceSongSortBy, sortOrder: SortOrder ): List<Song> =
+        when( sortBy ) {
+            OnDeviceSongSortBy.Title     -> songs.sortedAlphabeticallyBy( Song::cleanTitle )
+            OnDeviceSongSortBy.Artist    -> songs.sortedAlphabeticallyBy( Song::cleanArtistsText )
+            OnDeviceSongSortBy.Duration  -> songs.sortedBy { it.durationText.toDuration() }
+            OnDeviceSongSortBy.DateAdded -> songs.sortedBy { savedAt[it.id] ?: 0L }
+        }.let( sortOrder::applyTo )
 
     private fun formatDuration( ms: Long ): String =
         ms.milliseconds.toComponents { hrs, mins, secs, _ ->

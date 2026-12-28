@@ -1,0 +1,11 @@
+Added:
+- Tap the sort button to pick the order: title (A-Z), artist, album, duration, dates, listening time...
+- Sorting for songs in "On device"
+
+Fixed:
+- Downloads failing when YouTube rejects the first link; they now try other sources like playback does
+- Playback and downloads without a YouTube account using an outdated, shared session
+- Crash when the connection drops during a download, and downloads left unfinished after closing the app
+- Failed downloads now show a message
+- Alphabetical order with lower case letters and accents
+- Changing the order inside a playlist did nothing

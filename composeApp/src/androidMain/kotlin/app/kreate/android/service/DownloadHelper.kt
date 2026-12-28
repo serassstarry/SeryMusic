@@ -28,6 +28,12 @@ interface DownloadHelper {
 
     fun removeDownload( mediaItem: MediaItem )
 
+    /**
+     * Continue downloads that were cut off when the app got closed.
+     * Must be called while the app is in foreground.
+     */
+    fun resumeUnfinished()
+
     fun autoDownload( mediaItem: MediaItem )
 
     fun autoDownloadWhenLiked( mediaItem: MediaItem )

@@ -11,6 +11,7 @@ import app.kreate.database.models.Playlist
 import app.kreate.database.models.PlaylistPreview
 import app.kreate.database.models.Song
 import app.kreate.database.table.DatabaseTable
+import app.kreate.util.sortedAlphabeticallyBy
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.take
@@ -205,7 +206,7 @@ interface PlaylistTable: DatabaseTable<Playlist> {
 
     fun sortPreviewsByName( limit: Int = Int.MAX_VALUE ): Flow<List<PlaylistPreview>> =
         allAsPreview( limit ).map { list ->
-            list.sortedBy { it.playlist.cleanName() }
+            list.sortedAlphabeticallyBy { it.playlist.cleanName() }
         }
 
     fun sortPreviewsBySongCount( limit: Int = Int.MAX_VALUE ): Flow<List<PlaylistPreview>> =

@@ -69,13 +69,37 @@ open class Sort<T>(
     override var menuStyle: MenuStyle by Preferences.MENU_STYLE
     override var isFirstIcon: Boolean = !sortBy.isRandom
 
-    /** Flip oder. */
-    override fun onShortClick() { sortOrder = !sortOrder }
+    /**
+     * Show all orders. This must be the short click: the remote of a TV
+     * can't long click toolbar's icons, and most people never find it on phones.
+     */
+    override fun onShortClick() = openMenu()
 
-    override fun onLongClick() = openMenu()
+    /** Flip order. */
+    override fun onLongClick() { sortOrder = !sortOrder }
+
+    private val orderTextId: Int
+        get() = if( sortOrder == SortOrder.ASCENDING ) R.string.sort_ascending else R.string.sort_descending
+
+    @Composable
+    private fun OrderIcon() =
+        Icon(
+            painter = painterResource( iconId ),
+            contentDescription = null,
+            tint = colorPalette().text,
+            modifier = Modifier.size( TabToolBar.TOOLBAR_ICON_SIZE )
+                               .graphicsLayer { rotationZ = sortOrder.rotationZ }
+        )
 
     @Composable
     override fun ListMenu() = me.knighthat.component.menu.ListMenu.Menu {
+        // Menu stays open so the arrow shows what changed
+        me.knighthat.component.menu.ListMenu.Entry(
+            text = stringResource( orderTextId ),
+            icon = { OrderIcon() },
+            onClick = { sortOrder = !sortOrder }
+        )
+
         // Ignore error "Cannot access 'java. lang. constant. Constable' which is a supertype of 'java. lang. Class'"
         sortBy::class.java.enumConstants?.forEach {
             me.knighthat.component.menu.ListMenu.Entry(
@@ -88,7 +112,8 @@ open class Sort<T>(
                             else
                                 painterResource( R.drawable.close ),
                         contentDescription = it.name,
-                        tint = colorPalette().text,
+                        // Highlight the one in use
+                        tint = if( it == sortBy ) colorPalette().accent else colorPalette().text,
                         modifier = Modifier.size( TabToolBar.TOOLBAR_ICON_SIZE )
                     )
                 },
@@ -102,6 +127,14 @@ open class Sort<T>(
 
     @Composable
     override fun GridMenu() = me.knighthat.component.menu.GridMenu.Menu {
+        item( "order" ) {
+            me.knighthat.component.menu.GridMenu.Entry(
+                text = stringResource( orderTextId ),
+                icon = { OrderIcon() },
+                onClick = { sortOrder = !sortOrder }
+            )
+        }
+
         items(
             // Ignore error "Cannot access 'java. lang. constant. Constable' which is a supertype of 'java. lang. Class'"
             items = sortBy::class.java.enumConstants.orEmpty(),
@@ -117,7 +150,8 @@ open class Sort<T>(
                             else
                                 painterResource( R.drawable.close ),
                         contentDescription = it.name,
-                        tint = colorPalette().text,
+                        // Highlight the one in use
+                        tint = if( it == sortBy ) colorPalette().accent else colorPalette().text,
                         modifier = Modifier.size( TabToolBar.TOOLBAR_ICON_SIZE )
                     )
                 },

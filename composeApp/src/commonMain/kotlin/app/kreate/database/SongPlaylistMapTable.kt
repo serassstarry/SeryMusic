@@ -9,6 +9,7 @@ import app.kreate.database.models.Playlist
 import app.kreate.database.models.Song
 import app.kreate.database.models.SongPlaylistMap
 import app.kreate.database.table.DatabaseTable
+import app.kreate.util.sortedAlphabeticallyBy
 import app.kreate.util.MODIFIED_PREFIX
 import app.kreate.util.toDuration
 import kotlinx.coroutines.Dispatchers
@@ -280,7 +281,7 @@ interface SongPlaylistMapTable: DatabaseTable<SongPlaylistMap> {
             CASE
                 WHEN A.title LIKE "$MODIFIED_PREFIX%" THEN SUBSTR(A.title, LENGTH('$MODIFIED_PREFIX') + 1)
                 ELSE A.title
-            END
+            END COLLATE NOCASE
         LIMIT :limit
     """)
     fun sortSongsByAlbum( playlistId: Long, limit: Int = Int.MAX_VALUE ): Flow<List<Song>>
@@ -299,7 +300,7 @@ interface SongPlaylistMapTable: DatabaseTable<SongPlaylistMap> {
 
     fun sortSongsByArtist( playlistId: Long, limit: Int = Int.MAX_VALUE ): Flow<List<Song>> =
         allSongsOf( playlistId, limit ).map { list ->
-            list.sortedBy( Song::cleanArtistsText )
+            list.sortedAlphabeticallyBy( Song::cleanArtistsText )
         }
 
     @Query("""
@@ -315,11 +316,11 @@ interface SongPlaylistMapTable: DatabaseTable<SongPlaylistMap> {
             CASE
                 WHEN A.title LIKE "$MODIFIED_PREFIX%" THEN SUBSTR(A.title, LENGTH('$MODIFIED_PREFIX') + 1)
                 ELSE A.title
-            END,
+            END COLLATE NOCASE,
             CASE
                 WHEN S.artists LIKE "$MODIFIED_PREFIX%" THEN SUBSTR(S.artists, LENGTH('$MODIFIED_PREFIX') + 1)
                 ELSE S.artists
-            END
+            END COLLATE NOCASE
         LIMIT :limit
     """)
     fun sortSongsByAlbumAndArtist( playlistId: Long, limit: Int = Int.MAX_VALUE ): Flow<List<Song>>
@@ -330,7 +331,8 @@ interface SongPlaylistMapTable: DatabaseTable<SongPlaylistMap> {
         LEFT JOIN songs S ON S.id = spm.song_id
         LEFT JOIN playback_history E ON E.song_id = S.id
         WHERE spm.playlist_id = :playlistId
-        ORDER BY E.created_at
+        GROUP BY S.id
+        ORDER BY MAX(E.created_at)
         LIMIT :limit
     """)
     fun sortSongsByDatePlayed( playlistId: Long, limit: Int = Int.MAX_VALUE ): Flow<List<Song>>
@@ -357,7 +359,7 @@ interface SongPlaylistMapTable: DatabaseTable<SongPlaylistMap> {
 
     fun sortSongsByTitle( playlistId: Long, limit: Int = Int.MAX_VALUE ): Flow<List<Song>> =
         allSongsOf( playlistId, limit ).map { list ->
-            list.sortedBy( Song::cleanTitle )
+            list.sortedAlphabeticallyBy( Song::cleanTitle )
         }
 
     fun sortSongsByDuration( playlistId: Long, limit: Int = Int.MAX_VALUE ): Flow<List<Song>> =

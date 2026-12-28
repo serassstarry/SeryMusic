@@ -8,6 +8,7 @@ import app.kreate.constant.SortOrder
 import app.kreate.database.models.Artist
 import app.kreate.database.models.Song
 import app.kreate.database.table.DatabaseTable
+import app.kreate.util.sortedAlphabeticallyBy
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.take
@@ -143,7 +144,7 @@ interface ArtistTable: DatabaseTable<Artist> {
     //<editor-fold defaultstate="collapsed" desc="Sort all">
     fun sortFollowingByName( limit: Int = Int.MAX_VALUE ): Flow<List<Artist>> =
         allFollowing( limit ).map { list ->
-            list.sortedBy( Artist::cleanName )
+            list.sortedAlphabeticallyBy( Artist::cleanName )
         }
 
     /**
@@ -179,7 +180,7 @@ interface ArtistTable: DatabaseTable<Artist> {
     //<editor-fold defaultstate="collapsed" desc="Sort artists in library">
     fun sortInLibraryByName( limit: Int = Int.MAX_VALUE ): Flow<List<Artist>> =
         allInLibrary( limit ).map { list ->
-            list.sortedBy( Artist::cleanName )
+            list.sortedAlphabeticallyBy( Artist::cleanName )
         }
 
     /**

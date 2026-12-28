@@ -38,11 +38,13 @@ import app.kreate.android.themed.common.component.BottomMenu
 import app.kreate.android.themed.rimusic.component.ItemSelector
 import app.kreate.android.themed.rimusic.component.Search
 import app.kreate.android.themed.rimusic.component.song.SongItem
+import app.kreate.android.themed.rimusic.component.tab.Sort
 import app.kreate.android.utils.shallowCompare
 import app.kreate.database.models.Song
 import it.fast4x.rimusic.colorPalette
 import it.fast4x.rimusic.enums.NavRoutes
 import it.fast4x.rimusic.typography
+import it.fast4x.rimusic.ui.components.LocalMenuState
 import it.fast4x.rimusic.ui.components.SwipeablePlaylistItem
 import it.fast4x.rimusic.ui.components.tab.toolbar.Button
 import it.fast4x.rimusic.ui.components.themed.SecondaryTextButton
@@ -52,6 +54,8 @@ import it.fast4x.rimusic.utils.addNext
 import it.fast4x.rimusic.utils.asMediaItem
 import it.fast4x.rimusic.utils.enqueue
 import it.fast4x.rimusic.utils.forcePlayAtIndex
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.koin.compose.koinInject
 
 /**
@@ -87,8 +91,20 @@ fun OnDeviceSong(
         else LocalFolders.scan( context )
     }
 
-    LaunchedEffect( songs, search.input ) {
-        songs.filter { !parentalControlEnabled || !it.isExplicit }
+    val menuState = LocalMenuState.current
+    val songSort = remember {
+        Sort(menuState, Preferences.HOME_ON_DEVICE_SONGS_SORT_BY, Preferences.HOME_ON_DEVICE_SONGS_SORT_ORDER)
+    }
+    LaunchedEffect( Unit ) { buttons.add( 0, songSort ) }
+
+    // Go back to the top only when the order changes, not while a scan adds songs
+    LaunchedEffect( songSort.sortBy, songSort.sortOrder ) { lazyListState.scrollToItem( 0, 0 ) }
+
+    LaunchedEffect( songs, search.input, songSort.sortBy, songSort.sortOrder ) {
+        val sorted = withContext( Dispatchers.Default ) {
+            LocalFolders.sort( songs, songSort.sortBy, songSort.sortOrder )
+        }
+        sorted.filter { !parentalControlEnabled || !it.isExplicit }
              .filter { search appearsIn it.cleanTitle() || search appearsIn it.cleanArtistsText() }
              .let {
                  itemsOnDisplay.clear()

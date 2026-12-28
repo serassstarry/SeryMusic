@@ -9,6 +9,7 @@ import app.kreate.database.ext.FormatWithSong
 import app.kreate.database.models.Format
 import app.kreate.database.models.Song
 import app.kreate.database.table.DatabaseTable
+import app.kreate.util.sortedAlphabeticallyBy
 import app.kreate.util.MODIFIED_PREFIX
 import app.kreate.util.toDuration
 import kotlinx.coroutines.flow.Flow
@@ -106,7 +107,7 @@ interface FormatTable: DatabaseTable<Format> {
 
     fun sortAllWithSongsByTitle( limit: Int = Int.MAX_VALUE, excludeHidden: Boolean = false ): Flow<List<FormatWithSong>> =
         allWithSongs( limit, excludeHidden ).map { list ->
-            list.sortedBy { it.song.cleanTitle() }
+            list.sortedAlphabeticallyBy { it.song.cleanTitle() }
         }
 
     @Query("""
@@ -115,7 +116,8 @@ interface FormatTable: DatabaseTable<Format> {
         JOIN songs S ON S.id = F.song_id
         LEFT JOIN playback_history E ON E.song_id = F.song_id 
         WHERE total_playtime >= :excludeHidden
-        ORDER BY E.created_at
+        GROUP BY S.id
+        ORDER BY MAX(E.created_at)
         LIMIT :limit
     """)
     fun sortAllWithSongsByDatePlayed( limit: Int = Int.MAX_VALUE, excludeHidden: Boolean = false ): Flow<List<FormatWithSong>>
@@ -127,7 +129,7 @@ interface FormatTable: DatabaseTable<Format> {
 
     fun sortAllWithSongsByArtist( limit: Int = Int.MAX_VALUE, excludeHidden: Boolean = false ): Flow<List<FormatWithSong>> =
         allWithSongs( limit, excludeHidden ).map { list ->
-            list.sortedBy { it.song.cleanArtistsText() }
+            list.sortedAlphabeticallyBy { it.song.cleanArtistsText() }
         }
 
     fun sortAllWithSongsByDuration( limit: Int = Int.MAX_VALUE, excludeHidden: Boolean = false ): Flow<List<FormatWithSong>> =
@@ -143,10 +145,11 @@ interface FormatTable: DatabaseTable<Format> {
         LEFT JOIN albums A ON A.id = sam.album_id
         WHERE total_playtime >= :excludeHidden
         ORDER BY 
+            A.title IS NULL,
             CASE 
                 WHEN A.title LIKE '$MODIFIED_PREFIX%' THEN SUBSTR(A.title, LENGTH('$MODIFIED_PREFIX') + 1)
                 ELSE A.title
-            END
+            END COLLATE NOCASE
         LIMIT :limit
     """)
     fun sortAllWithSongsByAlbumName( limit: Int = Int.MAX_VALUE, excludeHidden: Boolean = false ): Flow<List<FormatWithSong>>

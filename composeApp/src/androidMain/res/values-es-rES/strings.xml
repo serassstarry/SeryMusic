@@ -942,4 +942,7 @@
     <string name="local_folders_open_settings">Abrir ajustes</string>
     <string name="local_folders_scanning">Buscando canciones…</string>
     <string name="local_folders_remove">Toca para quitar esta carpeta</string>
+    <string name="error_song_download_failed">No se pudo descargar \"%1$s\". Toca descargar para reintentar</string>
+    <string name="sort_ascending">Orden ascendente</string>
+    <string name="sort_descending">Orden descendente</string>
 </resources>

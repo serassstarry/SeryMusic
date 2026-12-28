@@ -9,12 +9,16 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.database.StandaloneDatabaseProvider
 import androidx.media3.datasource.ResolvingDataSource
+import app.kreate.android.R
+import app.kreate.di.CachedFormatMismatchException
 import app.kreate.di.DOWNLOAD_RESOLVER
+import app.kreate.di.DownloadDataSource
 import org.koin.core.qualifier.named
 import androidx.media3.exoplayer.offline.Download
 import androidx.media3.exoplayer.offline.DownloadManager
 import androidx.media3.exoplayer.offline.DownloadNotificationHelper
 import androidx.media3.exoplayer.offline.DownloadRequest
+import androidx.media3.exoplayer.offline.DownloadService
 import androidx.media3.exoplayer.scheduler.Requirements
 import app.kreate.android.Preferences
 import app.kreate.android.coil3.ImageFactory
@@ -71,6 +75,13 @@ class DownloadHelperImpl(
                 CoroutineName(EXECUTOR_NAME)
     )
 
+    /**
+     * Downloads restarted because their format changed halfway, only once each.
+     * Only accessed from download manager's application thread.
+     */
+    private val restarted = mutableSetOf<String>()
+    private var lastFailureToast = 0L
+
     override val downloads: MutableStateFlow<Map<String, Download>>
     override val downloadManager by lazy {
         val listener = object: DownloadManager.Listener {
@@ -78,7 +89,15 @@ class DownloadHelperImpl(
                 downloadManager: DownloadManager,
                 download: Download,
                 finalException: Exception?
-            ) = syncDownloads(download)
+            ) {
+                syncDownloads(download)
+
+                when( download.state ) {
+                    Download.STATE_COMPLETED -> restarted.remove( download.request.id )
+                    Download.STATE_FAILED    -> onDownloadFailed( downloadManager, download, finalException )
+                    else                     -> { /* Does nothing */ }
+                }
+            }
 
             override fun onDownloadRemoved(
                 downloadManager: DownloadManager,
@@ -90,7 +109,7 @@ class DownloadHelperImpl(
             context,
             StandaloneDatabaseProvider(context),
             get(CacheType.DOWNLOAD),
-            get<ResolvingDataSource.Factory>( named(DOWNLOAD_RESOLVER) ),
+            DownloadDataSource.Factory( get<ResolvingDataSource.Factory>( named(DOWNLOAD_RESOLVER) ) ),
             executor
         )
 
@@ -106,9 +125,10 @@ class DownloadHelperImpl(
 
     init {
         val results = mutableMapOf<String, Download>()
-        val cursor = downloadManager.downloadIndex.getDownloads()
-        while ( cursor.moveToNext() ) {
-            results[cursor.download.request.id] = cursor.download
+        downloadManager.downloadIndex.getDownloads().use { cursor ->
+            while ( cursor.moveToNext() ) {
+                results[cursor.download.request.id] = cursor.download
+            }
         }
         downloads = MutableStateFlow(results)
     }
@@ -120,6 +140,28 @@ class DownloadHelperImpl(
                 set(download.request.id, download)
             }
         }
+
+    private fun onDownloadFailed( manager: DownloadManager, download: Download, error: Exception? ) {
+        val songId = download.request.id
+        Logger.e( error, "DownloadHelperImpl" ) { "Download of $songId failed" }
+
+        // Partial file belongs to another format than what YouTube serves now,
+        // it can't be completed: delete it and start over
+        val isFormatChanged = generateSequence<Throwable>( error ) { it.cause }.any { it is CachedFormatMismatchException }
+        if( isFormatChanged && restarted.add( songId ) ) {
+            manager.removeDownload( songId )
+            manager.addDownload( download.request )
+            return
+        }
+        restarted.remove( songId )
+
+        // Notifications may be disabled, failures must not be silent.
+        // One message is enough when many songs fail at once.
+        val now = System.currentTimeMillis()
+        if( now - lastFailureToast < 10_000L ) return
+        lastFailureToast = now
+        Toaster.e( R.string.error_song_download_failed, download.request.data.decodeToString() )
+    }
 
     override fun getDownload(songId: String): Flow<Download?> = downloads.map { it[songId] }
 
@@ -183,6 +225,23 @@ class DownloadHelperImpl(
 
                 Logger.e( it, "DownloadHelperImpl" ) { "removeDownload failed!"}
             }
+        }
+    }
+
+    override fun resumeUnfinished() {
+        // Downloads stay paused until the service is started
+        val hasUnfinished = downloads.value.values.any {
+            it.state == Download.STATE_QUEUED
+                    || it.state == Download.STATE_DOWNLOADING
+                    || it.state == Download.STATE_RESTARTING
+                    || it.state == Download.STATE_REMOVING
+        }
+        if( !hasUnfinished ) return
+
+        runCatching {
+            DownloadService.start( context, MyDownloadService::class.java )
+        }.onFailure {
+            Logger.e( it, "DownloadHelperImpl" ) { "resumeUnfinished failed!" }
         }
     }
 

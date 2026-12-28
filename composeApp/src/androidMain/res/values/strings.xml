@@ -942,4 +942,7 @@
     <string name="local_folders_open_settings">Open settings</string>
     <string name="local_folders_scanning">Looking for songs…</string>
     <string name="local_folders_remove">Tap to remove this folder</string>
+    <string name="error_song_download_failed">Couldn\'t download \"%1$s\". Tap download to try again</string>
+    <string name="sort_ascending">Ascending order</string>
+    <string name="sort_descending">Descending order</string>
 </resources>

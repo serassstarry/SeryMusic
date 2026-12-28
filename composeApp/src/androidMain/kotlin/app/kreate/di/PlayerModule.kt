@@ -112,6 +112,7 @@ val playerModule = module {
         }
     }
     // Downloads write to their own cache, the player cache's format doesn't concern them
+    // Use with [DownloadDataSource], it handles streams rejected by YouTube
     single( named(DOWNLOAD_RESOLVER) ) {
         ResolvingDataSource.Factory(
             DefaultDataSource.Factory(
@@ -123,7 +124,7 @@ val playerModule = module {
             if ( dataSpec.uri.isLocalFile() )
                 dataSpec
             else
-                resolveInnertubeMedia( dataSpec, checkPlayerCache = false )
+                resolveInnertubeMedia( dataSpec, targetCache = CacheType.DOWNLOAD )
         }
     }
 

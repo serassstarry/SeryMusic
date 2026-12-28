@@ -87,7 +87,8 @@ fun manageDownload(
     else {
         if (isNetworkAvailable(context)) {
             MyDownloadHelper.addDownload(mediaItem = mediaItem)
-        }
+        } else
+            Toaster.noInternet()
     }
 
 }

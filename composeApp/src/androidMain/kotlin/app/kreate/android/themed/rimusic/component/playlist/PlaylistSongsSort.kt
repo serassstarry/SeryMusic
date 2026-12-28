@@ -16,8 +16,6 @@ class PlaylistSongsSort(
     override val menuState: MenuState,
 ): Sort<PlaylistSongSortBy>(menuState, Preferences.PLAYLIST_SONGS_SORT_BY, Preferences.PLAYLIST_SONGS_SORT_ORDER) {
 
-    override fun onLongClick() { /* Does nothing */ }
-
     @Composable
     override fun ToolBarButton() {
         super.ToolBarButton()
@@ -27,7 +25,7 @@ class PlaylistSongsSort(
             style = typography().s.semiBold,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.clickable { super.onLongClick() }
+            modifier = Modifier.clickable { openMenu() }
         )
     }
 }

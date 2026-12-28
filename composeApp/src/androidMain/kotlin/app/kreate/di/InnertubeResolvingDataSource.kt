@@ -14,13 +14,13 @@ import androidx.media3.datasource.cache.Cache
 import androidx.media3.datasource.cache.ContentMetadata
 import app.kreate.android.Preferences
 import app.kreate.android.R
+import app.kreate.android.service.innertube.YouTubeSession
 import app.kreate.android.utils.CharUtils
 import app.kreate.android.utils.ConnectivityUtils
 import app.kreate.android.utils.innertube.CURRENT_LOCALE
 import app.kreate.database.models.Format
 import co.touchlab.kermit.Logger
 import com.grack.nanojson.JsonWriter
-import com.metrolist.innertube.YouTube
 import com.metrolist.music.utils.YTPlayerUtils
 import com.metrolist.music.utils.cipher.CipherDeobfuscator
 import io.ktor.client.HttpClient
@@ -316,15 +316,7 @@ private fun getPlayableUrl( songId: String ): YTPlayerUtils.PlaybackData = runBl
             cachedStreamUrl.remove( songId )
         }
 
-        if( YouTube.visitorData == null )
-            YouTube.visitorData()
-                   .onFailure { err ->
-                       logger.e( "", err )
-                   }
-                   .onSuccess {
-                       YouTube.visitorData = it
-                       logger.d { "Fetched visitorData: $it" }
-                   }
+        YouTubeSession.ensureVisitorData()
 
         val connManager = get<Context>(Context::class.java).getSystemService<ConnectivityManager>()!!
         val audioQuality by Preferences.AUDIO_QUALITY
@@ -346,11 +338,11 @@ private fun getPlayableUrl( songId: String ): YTPlayerUtils.PlaybackData = runBl
 //</editor-fold>
 
 /**
- * @param checkPlayerCache whether to refuse a stream whose format differs from what the player
- * cache holds. Only playback reads from that cache; downloads write to their own cache, and
- * checking there made downloads of songs played before fail whenever YouTube served another format.
+ * @param targetCache where the stream gets written to. A stream whose format differs from what this
+ * cache already holds of the song is refused. Playback and downloads each have their own cache,
+ * what the other one holds doesn't matter.
  */
-fun Scope.resolveInnertubeMedia( dataSpec: DataSpec, checkPlayerCache: Boolean = true ): DataSpec {
+fun Scope.resolveInnertubeMedia( dataSpec: DataSpec, targetCache: CacheType = CacheType.CACHE ): DataSpec {
     val songId = requireNotNull( dataSpec.key ) {
         // This requires all online media to have cache key
         // for caching purpose.
@@ -364,13 +356,12 @@ fun Scope.resolveInnertubeMedia( dataSpec: DataSpec, checkPlayerCache: Boolean =
     // Part of this song is already cached, upstream only fills in the gaps.
     // Gaps must come from the same file, splicing 2 formats (e.g. opus & m4a)
     // into 1 stream breaks playback.
-    val playerCache = get<Cache>(CacheType.CACHE)
-    val cachedLength = ContentMetadata.getContentLength( playerCache.getContentMetadata( songId ) )
-    if( checkPlayerCache
-        && contentLength != null
+    val songCache = get<Cache>(targetCache)
+    val cachedLength = ContentMetadata.getContentLength( songCache.getContentMetadata( songId ) )
+    if( contentLength != null
         && cachedLength != C.LENGTH_UNSET.toLong()
         && cachedLength != contentLength
-        && playerCache.getCachedSpans( songId ).isNotEmpty()
+        && songCache.getCachedSpans( songId ).isNotEmpty()
     ) {
         Logger.withTag( "dataspec" ).w { "Cached data of $songId ($cachedLength bytes) doesn't match format ${cache.format.itag} ($contentLength bytes)" }
         throw CachedFormatMismatchException( songId )
@@ -399,6 +390,7 @@ internal fun upstreamLength( position: Long, requestedLength: Long, contentLengt
 /**
  * Cached part of [songId] belongs to another format than the stream url just resolved.
  * Cache must be cleared and playback restarted, see [app.kreate.android.service.player.ExoPlayerListener].
+ * Downloads are restarted by [me.knighthat.impl.DownloadHelperImpl].
  */
 class CachedFormatMismatchException( val songId: String ): IOException("Cached data of $songId belongs to another format")
 

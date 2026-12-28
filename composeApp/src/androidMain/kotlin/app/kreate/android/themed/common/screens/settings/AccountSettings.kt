@@ -36,6 +36,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.kreate.android.Preferences
 import app.kreate.android.R
+import app.kreate.android.service.innertube.YouTubeSession
 import app.kreate.android.coil3.ImageFactory
 import app.kreate.android.service.innertube.InnertubeProvider
 import app.kreate.android.themed.common.component.settings.RestartPlayerService
@@ -100,6 +101,7 @@ fun AccountSettings(
                     Preferences.YOUTUBE_VISITOR_DATA.reset()
                     Preferences.YOUTUBE_SYNC_ID.reset()
                     Preferences.YOUTUBE_COOKIES.reset()
+                    YouTubeSession.sync()
                     Preferences.YOUTUBE_ACCOUNT_NAME.reset()
                     Preferences.YOUTUBE_ACCOUNT_EMAIL.reset()
                     Preferences.YOUTUBE_SELF_CHANNEL_HANDLE.reset()
@@ -146,6 +148,7 @@ fun AccountSettings(
                                         Preferences.YOUTUBE_VISITOR_DATA.reset()
                                         Preferences.YOUTUBE_SYNC_ID.reset()
                                         Preferences.YOUTUBE_COOKIES.reset()
+                                        YouTubeSession.sync()
                                         Preferences.YOUTUBE_ACCOUNT_NAME.reset()
                                         Preferences.YOUTUBE_ACCOUNT_EMAIL.reset()
                                         Preferences.YOUTUBE_SELF_CHANNEL_HANDLE.reset()
@@ -224,6 +227,7 @@ fun AccountSettings(
                             Preferences.YOUTUBE_VISITOR_DATA.reset()
                             Preferences.YOUTUBE_SYNC_ID.reset()
                             Preferences.YOUTUBE_COOKIES.reset()
+                            YouTubeSession.sync()
                             Preferences.YOUTUBE_ACCOUNT_NAME.reset()
                             Preferences.YOUTUBE_ACCOUNT_EMAIL.reset()
                             Preferences.YOUTUBE_SELF_CHANNEL_HANDLE.reset()

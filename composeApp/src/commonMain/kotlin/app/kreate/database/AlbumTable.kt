@@ -8,6 +8,7 @@ import app.kreate.constant.SortOrder
 import app.kreate.database.models.Album
 import app.kreate.database.models.Song
 import app.kreate.database.table.DatabaseTable
+import app.kreate.util.sortedAlphabeticallyBy
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.take
@@ -172,7 +173,7 @@ interface AlbumTable: DatabaseTable<Album> {
     //<editor-fold defaultstate="collapsed" desc="Sort bookmarked">
     fun sortBookmarkedByTitle( limit: Int = Int.MAX_VALUE ): Flow<List<Album>> =
         allBookmarked( limit ).map { list ->
-            list.sortedBy( Album::cleanTitle )
+            list.sortedAlphabeticallyBy( Album::cleanTitle )
         }
 
     fun sortBookmarkedByYear( limit: Int = Int.MAX_VALUE ): Flow<List<Album>> =
@@ -182,7 +183,7 @@ interface AlbumTable: DatabaseTable<Album> {
 
     fun sortBookmarkedByArtist( limit: Int = Int.MAX_VALUE ): Flow<List<Album>> =
         allBookmarked( limit ).map { list ->
-            list.sortedBy( Album::cleanAuthorsText )
+            list.sortedAlphabeticallyBy( Album::cleanAuthorsText )
         }
 
     @Query("""
@@ -259,7 +260,7 @@ interface AlbumTable: DatabaseTable<Album> {
     //<editor-fold defaultstate="collapsed" desc="Sort albums in library">
     fun sortInLibraryByTitle( limit: Int = Int.MAX_VALUE ): Flow<List<Album>> =
         allInLibrary( limit ).map { list ->
-            list.sortedBy( Album::cleanTitle )
+            list.sortedAlphabeticallyBy( Album::cleanTitle )
         }
 
     fun sortInLibraryByYear( limit: Int = Int.MAX_VALUE ): Flow<List<Album>> =
@@ -269,7 +270,7 @@ interface AlbumTable: DatabaseTable<Album> {
 
     fun sortInLibraryByArtist( limit: Int = Int.MAX_VALUE ): Flow<List<Album>> =
         allInLibrary( limit ).map { list ->
-            list.sortedBy( Album::cleanAuthorsText )
+            list.sortedAlphabeticallyBy( Album::cleanAuthorsText )
         }
 
     @Query("""

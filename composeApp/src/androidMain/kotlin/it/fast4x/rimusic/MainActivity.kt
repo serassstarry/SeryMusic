@@ -1,5 +1,6 @@
 package it.fast4x.rimusic
 
+import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.ComponentName
@@ -143,6 +144,7 @@ import it.fast4x.rimusic.ui.styling.dynamicColorPaletteOf
 import it.fast4x.rimusic.ui.styling.typographyOf
 import it.fast4x.rimusic.utils.LocalMonetCompat
 import it.fast4x.rimusic.utils.asMediaItem
+import it.fast4x.rimusic.utils.hasPermission
 import it.fast4x.rimusic.utils.forcePlay
 import it.fast4x.rimusic.utils.getEnum
 import it.fast4x.rimusic.utils.intent
@@ -613,6 +615,19 @@ MainActivity :
 
             val isTv = remember { isTvDevice( this@MainActivity ) }
             LaunchedEffect( isTv ) {
+                MyDownloadHelper.instance.resumeUnfinished()
+
+                // Once per install: without this permission Android 13+ hides download
+                // progress and failures. TVs don't show notifications.
+                if( !isTv
+                    && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+                    && !hasPermission( Manifest.permission.POST_NOTIFICATIONS )
+                    && !preferences.getBoolean( NOTIFICATIONS_ASKED, false )
+                ) {
+                    preferences.edit().putBoolean( NOTIFICATIONS_ASKED, true ).apply()
+                    requestPermissions( arrayOf(Manifest.permission.POST_NOTIFICATIONS), 0 )
+                }
+
                 // Once per install on a TV: tabs on the left, where the remote's left arrow
                 // always reaches them (at the bottom they're only reachable at the end of lists)
                 if( isTv && !preferences.getBoolean( TV_DEFAULTS_APPLIED, false ) ) {
@@ -1119,6 +1134,7 @@ MainActivity :
     }
 
     companion object {
+        private const val NOTIFICATIONS_ASKED = "notifications_permission_asked"
         private const val TV_DEFAULTS_APPLIED = "tv_defaults_applied"
         private const val VISUALIZER_DEFAULT_APPLIED = "visualizer_default_applied"
         const val action_search = "it.fast4x.rimusic.action.search"

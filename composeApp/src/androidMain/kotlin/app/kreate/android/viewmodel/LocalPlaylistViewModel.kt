@@ -15,6 +15,7 @@ import it.fast4x.innertube.requests.relatedSongs
 import it.fast4x.rimusic.Database
 import it.fast4x.rimusic.ui.components.MenuState
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -23,13 +24,16 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.retry
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class LocalPlaylistViewModel(
     savedStateHandle: SavedStateHandle,
     menuState: MenuState
@@ -107,19 +111,19 @@ class LocalPlaylistViewModel(
             }
         }
         viewModelScope.launch {
-            try {
-                Database.songPlaylistMapTable
-                        .sortSongs( playlistId, sort.sortBy, sort.sortOrder )
-            } catch( err: Exception ) {
-                Logger.e( "", err, "LocalPlaylist" )
+            // Read inside [snapshotFlow] so the list follows when user picks another order
+            snapshotFlow { sort.sortBy to sort.sortOrder }
+                .flatMapLatest { (sortBy, sortOrder) ->
+                    Database.songPlaylistMapTable.sortSongs( playlistId, sortBy, sortOrder )
+                }
+                .retry( 1 ) { err ->
+                    Logger.e( "", err, "LocalPlaylist" )
 
-                // This steps fails mostly because a ghost map lingers
-                // after a failed deletion or failed attempt of insertion
-                Database.songPlaylistMapTable.clearGhostMaps()
-
-                Database.songPlaylistMapTable
-                        .sortSongs( playlistId, sort.sortBy, sort.sortOrder )
-            }
+                    // This steps fails mostly because a ghost map lingers
+                    // after a failed deletion or failed attempt of insertion
+                    Database.songPlaylistMapTable.clearGhostMaps()
+                    true
+                }
                 .flowOn( Dispatchers.IO )
                 .distinctUntilChanged()
                 .collectLatest { newList ->

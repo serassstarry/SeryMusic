@@ -190,6 +190,9 @@ sealed class Preferences<T>(
         val HOME_SONGS_SORT_ORDER by lazy {
             Enum( preferences, Key.HOME_SONGS_SORT_ORDER, "", SortOrder.ASCENDING )
         }
+        val HOME_ON_DEVICE_SONGS_SORT_ORDER by lazy {
+            Enum( preferences, Key.HOME_ON_DEVICE_SONGS_SORT_ORDER, "", SortOrder.ASCENDING )
+        }
         val HOME_ARTISTS_SORT_ORDER by lazy {
             Enum( preferences, Key.HOME_ARTISTS_SORT_ORDER, "", SortOrder.ASCENDING )
         }
@@ -1739,8 +1742,9 @@ sealed class Preferences<T>(
         const val HOME_LIBRARY_SORT_BY = "HomeLibrarySortBy"
         const val PLAYLIST_SONGS_SORT_BY = "PlaylistSongsSortBy"
         const val HOME_SONGS_SORT_ORDER = "HomeSongsSortOrder"
-        const val HOME_ARTISTS_SORT_ORDER = "PlaylistSongsSortOrder"
-        const val HOME_ALBUM_SORT_ORDER = "PlaylistSongsSortOrder"
+        const val HOME_ON_DEVICE_SONGS_SORT_ORDER = "HomeOnDeviceSongsSortOrder"
+        const val HOME_ARTISTS_SORT_ORDER = "HomeArtistsSortOrder"
+        const val HOME_ALBUM_SORT_ORDER = "HomeAlbumsSortOrder"
         const val HOME_LIBRARY_SORT_ORDER = "HomeLibrarySortOrder"
         const val PLAYLIST_SONGS_SORT_ORDER = "PlaylistSongsSortOrder"
         const val MAX_NUMBER_OF_SMART_RECOMMENDATIONS = "MaxNumberOfSmartRecommendations"

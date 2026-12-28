@@ -76,6 +76,7 @@ import it.fast4x.rimusic.utils.isDownloadedSong
 import it.fast4x.rimusic.utils.manageDownload
 import it.fast4x.rimusic.utils.semiBold
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
@@ -162,16 +163,19 @@ fun HomeSongs(
             BuiltInPlaylist.Downloaded -> {
                 // [MyDownloadHelper] provide a list of downloaded songs, which is faster to retrieve
                 // than using `Cache.isCached()` call
-                val downloaded: List<String> = MyDownloadHelper.instance
-                                                               .downloads
-                                                               .value
-                                                               .values
-                                                               .filter { it.state == Download.STATE_COMPLETED }
-                                                               .fastMap { it.request.id }
+                // Keep listening so songs show up as soon as they finish downloading
+                val downloaded = MyDownloadHelper.instance
+                                                 .downloads
+                                                 .map { downloads ->
+                                                     downloads.values
+                                                              .filter { it.state == Download.STATE_COMPLETED }
+                                                              .mapTo( mutableSetOf() ) { it.request.id }
+                                                 }
+                                                 .distinctUntilChanged()
                 Database.songTable
                         .sortAll( songSort.sortBy, songSort.sortOrder )
-                        .map { list ->
-                            list.fastFilter { it.id in downloaded }
+                        .combine( downloaded ) { list, ids ->
+                            list.fastFilter { it.id in ids }
                         }
             }
 
@@ -202,10 +206,15 @@ fun HomeSongs(
             BuiltInPlaylist.OnDevice -> flowOf( emptyList() )
         }
 
+        var isFirstList = true
         retrievedSongs.flowOn( Dispatchers.IO )
                       .distinctUntilChanged()
                       // Scroll list to top to prevent weird artifacts
-                      .onEach { lazyListState.scrollToItem( 0, 0 ) }
+                      // Only when category or order changes, not each time a song is updated
+                      .onEach {
+                          if( isFirstList ) lazyListState.scrollToItem( 0, 0 )
+                          isFirstList = false
+                      }
                       .collect {
                           // Same list as before (e.g. both empty): the filter step below
                           // won't run again, so it can't turn the placeholders off

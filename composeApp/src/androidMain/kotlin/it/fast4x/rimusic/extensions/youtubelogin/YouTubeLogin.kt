@@ -13,6 +13,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.viewinterop.AndroidView
 import app.kreate.android.Preferences
+import app.kreate.android.service.innertube.YouTubeSession
 import app.kreate.android.R
 import co.touchlab.kermit.Logger
 import com.metrolist.innertube.YouTube
@@ -51,14 +52,14 @@ fun YouTubeLogin( onDone: () -> Unit ) {
                             return
 
                         Preferences.YOUTUBE_COOKIES.value = CookieManager.getInstance().getCookie( url )
-                        YouTube.cookie = Preferences.YOUTUBE_COOKIES.value
+                        YouTubeSession.sync()
                         evaluateJavascript( "window.yt.config_.VISITOR_DATA" ) { result ->
                             Preferences.YOUTUBE_VISITOR_DATA.value = if( result != "null" ) result.removeSurrounding("\"") else ""
-                            YouTube.visitorData = Preferences.YOUTUBE_VISITOR_DATA.value
+                            YouTubeSession.sync()
                         }
                         evaluateJavascript( "window.yt.config_.DATASYNC_ID" ) { result ->
                             Preferences.YOUTUBE_SYNC_ID.value = if( result != "null" ) result.removeSurrounding("\"").substringBefore("||") else ""
-                            YouTube.dataSyncId = Preferences.YOUTUBE_SYNC_ID.value
+                            YouTubeSession.sync()
                         }
                         CoroutineScope(Dispatchers.IO).launch {
                             YouTube.accountInfo()

@@ -10,6 +10,7 @@ import app.kreate.android.Preferences
 import app.kreate.android.drawable.AppIcon
 import app.kreate.android.service.AutoBackup
 import app.kreate.android.service.innertube.InnertubeProvider
+import app.kreate.android.service.innertube.YouTubeSession
 import app.kreate.android.utils.ConnectivityUtils
 import app.kreate.android.utils.CrashHandler
 import app.kreate.di.THUMBNAIL_SIZE
@@ -25,7 +26,6 @@ import coil3.disk.DiskCache
 import coil3.memory.MemoryCache
 import coil3.network.ktor3.KtorNetworkFetcherFactory
 import coil3.request.crossfade
-import com.metrolist.innertube.YouTube
 import io.ktor.client.HttpClient
 import it.fast4x.rimusic.utils.AppLifecycleTracker
 import kotlinx.coroutines.Dispatchers
@@ -51,9 +51,7 @@ class MainApplication : Application(), SingletonImageLoader.Factory {
         setupLogging( koinLogger )
 
         Innertube.setProvider( InnertubeProvider() )
-        YouTube.cookie = Preferences.YOUTUBE_COOKIES.value
-        YouTube.visitorData = Preferences.YOUTUBE_VISITOR_DATA.value
-        YouTube.dataSyncId = Preferences.YOUTUBE_SYNC_ID.value
+        YouTubeSession.sync()
 
         // Register network callback
         getSystemService<ConnectivityManager>()?.run {
